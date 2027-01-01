@@ -15,8 +15,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
-  attestations: write
 
 concurrency:
   group: release-artifacts-${{ github.ref }}
@@ -31,12 +29,12 @@ jobs:
         replica: [one, two]
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
@@ -59,30 +57,30 @@ jobs:
           python tools/normalize_sdist.py dist/*.tar.gz --epoch "$SOURCE_DATE_EPOCH"
 
       - name: Upload independent build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hco-repro-${{ matrix.replica }}
           path: dist/*
           if-no-files-found: error
           retention-days: 7
 
-  verify-and-attest:
+  verify-reproducible:
     needs: reproducible-build
     runs-on: ubuntu-latest
     steps:
-      - name: Check out tagged source
-        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          ref: ${{ github.ref }}
+          python-version: "3.11"
 
       - name: Download independent build one
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: hco-repro-one
           path: build-one
 
       - name: Download independent build two
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: hco-repro-two
           path: build-two
@@ -128,9 +126,36 @@ jobs:
           Path("dist/SHA256SUMS.txt").write_text(manifest, encoding="utf-8")
           PY
 
+      - name: Upload release artifacts and checksum manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hco-release-${{ github.run_id }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
+
+  attest-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: verify-reproducible
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: hco-release-${{ github.run_id }}
+          path: dist
+
       - name: Generate GitHub build provenance attestations
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/*.whl
@@ -138,7 +163,6 @@ jobs:
             dist/SHA256SUMS.txt
 
       - name: Verify generated attestations
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -146,11 +170,3 @@ jobs:
             test -f "$artifact"
             gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
           done
-
-      - name: Upload release artifacts and checksum manifest
-        uses: actions/upload-artifact@v7
-        with:
-          name: hco-release-${{ github.run_id }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 90
