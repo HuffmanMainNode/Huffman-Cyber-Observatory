@@ -42,7 +42,18 @@ jobs:
 
       - name: Build with pinned tooling and normalized source epoch
         run: |
-          python -m pip install build==1.2.2.post1 setuptools==84.1.0 wheel==0.45.1
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+
+          with open("pyproject.toml", "rb") as stream:
+              build_requirements = tomllib.load(stream)["build-system"]["requires"]
+
+          subprocess.check_call(
+              [sys.executable, "-m", "pip", "install", "build==1.2.2.post1", *build_requirements]
+          )
+          PY
           export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$GITHUB_SHA")"
           python -m build --no-isolation --outdir dist
           python tools/normalize_sdist.py dist/*.tar.gz --epoch "$SOURCE_DATE_EPOCH"
