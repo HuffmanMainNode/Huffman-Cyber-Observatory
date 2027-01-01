@@ -4,7 +4,7 @@ Open-source defensive security tooling for local-first assessment, vulnerability
 
 > **Security posture:** experimental defensive tooling with local processing, evidence-backed findings, and no exploit execution. It is not a certification or guarantee of security.
 
-## Initial release
+## Current mainline capabilities (unreleased)
 
 - CISA Known Exploited Vulnerabilities (KEV) feed retrieval with provenance and response hashing.
 - Local secret-candidate scanning with mandatory redaction.
@@ -44,7 +44,7 @@ python -m pip install "git+https://github.com/HuffmanMainNode/Huffman-Cyber-Obse
 hco --help
 ```
 
-This is a source install from a public Git commit, not a hosted HCO service or package-registry dependency. Update the pinned commit deliberately after reviewing a newer revision.
+This is a source install from a public Git commit, not a hosted HCO service or package-registry dependency. Update the pinned commit deliberately after reviewing a newer revision. No versioned GitHub release has been published yet.
 
 ## Examples
 
