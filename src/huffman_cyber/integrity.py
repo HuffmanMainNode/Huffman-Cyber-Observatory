@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -55,9 +55,11 @@ def _validate_manifest(manifest: Any) -> dict[str, dict[str, Any]]:
         if not name.strip():
             raise ValueError(f"manifest entry {index} path must not be empty")
         relative = Path(name)
+        posix = PurePosixPath(name)
         windows = PureWindowsPath(name)
         if (
-            relative.is_absolute()
+            posix.is_absolute()
+            or relative.is_absolute()
             or windows.is_absolute()
             or windows.drive
             or "\\" in name
