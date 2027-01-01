@@ -13,40 +13,82 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ['3.11', '3.12', '3.13']
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: python -m pip install --upgrade pip "setuptools>=84.1.0" wheel build
-      - run: python -m pip install -e '.[dev]'
-      - run: pytest --cov=huffman_cyber --cov-report=term-missing
-      - run: ruff check .
-      - run: bandit -q -r src
-      - run: pip-audit --skip-editable
+      - name: Install build and development tools
+        run: python -m pip install --upgrade pip "setuptools>=84.1.0" wheel build
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Tests
+        run: python -m pytest --cov=huffman_cyber --cov-report=term-missing
+      - name: Lint
+        run: ruff check .
+      - name: Security lint
+        run: bandit -q -r src
+      - name: Dependency audit
+        run: pip-audit --skip-editable
       - name: Build source distribution and wheel
         run: python -m build
-      - name: Smoke-test the built wheel in a clean environment
+      - name: Smoke-test wheel on Linux
+        if: runner.os == 'Linux'
         run: |
           python -m venv /tmp/hco-wheel-smoke
           /tmp/hco-wheel-smoke/bin/python -m pip install dist/*.whl
           /tmp/hco-wheel-smoke/bin/hco --help
           /tmp/hco-wheel-smoke/bin/python -c "from huffman_cyber import __version__; print(__version__)"
-      - name: Smoke-test the source distribution in a clean environment
+      - name: Smoke-test wheel on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\hco-wheel-smoke"
+          $python = "$env:RUNNER_TEMP\hco-wheel-smoke\Scripts\python.exe"
+          $wheel = (Get-ChildItem dist/*.whl | Select-Object -First 1).FullName
+          & $python -m pip install $wheel
+          & "$env:RUNNER_TEMP\hco-wheel-smoke\Scripts\hco.exe" --help
+          & $python -c "from huffman_cyber import __version__; print(__version__)"
+      - name: Smoke-test source distribution on Linux
+        if: runner.os == 'Linux'
         run: |
           python -m venv /tmp/hco-sdist-smoke
           /tmp/hco-sdist-smoke/bin/python -m pip install dist/*.tar.gz
           /tmp/hco-sdist-smoke/bin/hco --help
           /tmp/hco-sdist-smoke/bin/python -c "from huffman_cyber import __version__; print(__version__)"
-
-      - name: Smoke-test immutable Git installation
+      - name: Smoke-test source distribution on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\hco-sdist-smoke"
+          $python = "$env:RUNNER_TEMP\hco-sdist-smoke\Scripts\python.exe"
+          $sdist = (Get-ChildItem dist/*.tar.gz | Select-Object -First 1).FullName
+          & $python -m pip install $sdist
+          & "$env:RUNNER_TEMP\hco-sdist-smoke\Scripts\hco.exe" --help
+          & $python -c "from huffman_cyber import __version__; print(__version__)"
+      - name: Smoke-test immutable Git installation on Linux
+        if: runner.os == 'Linux'
         run: |
           python -m venv /tmp/hco-git-smoke
           /tmp/hco-git-smoke/bin/python -m pip install "git+https://github.com/HuffmanMainNode/Huffman-Cyber-Observatory.git@d7ea2d27bea7829abdd663675d76e4ab1a7ee734"
           /tmp/hco-git-smoke/bin/hco --help
           /tmp/hco-git-smoke/bin/python -c "from huffman_cyber import __version__; print(__version__)"
+      - name: Smoke-test immutable Git installation on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\hco-git-smoke"
+          $python = "$env:RUNNER_TEMP\hco-git-smoke\Scripts\python.exe"
+          & $python -m pip install "git+https://github.com/HuffmanMainNode/Huffman-Cyber-Observatory.git@d7ea2d27bea7829abdd663675d76e4ab1a7ee734"
+          & "$env:RUNNER_TEMP\hco-git-smoke\Scripts\hco.exe" --help
+          & $python -c "from huffman_cyber import __version__; print(__version__)"
